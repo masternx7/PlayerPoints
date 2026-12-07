@@ -67,6 +67,7 @@ public class BaseCommand extends PrimaryCommand {
                                 new LeadCommand(this.playerPoints),
                                 new LookCommand(this.playerPoints),
                                 new MeCommand(this.playerPoints),
+                                new OrderCommand(this.playerPoints),
                                 new PayCommand(this.playerPoints),
                                 new ReloadCommand(this.playerPoints),
                                 new ResetCommand(this.playerPoints),

@@ -128,3 +128,6 @@ command-importlegacy-only-mysql: '&cMySQLはエネブルたらこのコマンド
 
 # Version Command
 command-version-description: 'バージョン情報の表示 PlayerPoints'
+
+# Order Command
+command-order-description: 'Trade points with Vault money using player orders'

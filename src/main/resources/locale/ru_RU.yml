@@ -128,3 +128,6 @@ command-importlegacy-only-mysql: '&cЭта команда доступна то�
 
 # Version Command
 command-version-description: Показать информацию о версии PlayerPoints
+
+# Order Command
+command-order-description: 'Trade points with Vault money using player orders'

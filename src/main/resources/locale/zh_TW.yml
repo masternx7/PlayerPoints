@@ -128,3 +128,6 @@ command-importlegacy-only-mysql: '&c这个命令只有在你启用了MySQL后才
 
 # Version Command
 command-version-description: '显示版本信息 PlayerPoints'
+
+# Order Command
+command-order-description: 'Trade points with Vault money using player orders'

@@ -128,3 +128,6 @@ command-importlegacy-only-mysql: '&cEz a parancs csak akkor elérhető ha a MySQ
 
 # Version Command
 command-version-description: 'Kiírja a verzió információt a PlayerPointsról'
+
+# Order Command
+command-order-description: 'Trade points with Vault money using player orders'

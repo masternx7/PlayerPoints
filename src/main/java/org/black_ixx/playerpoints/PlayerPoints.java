@@ -18,6 +18,7 @@ import org.black_ixx.playerpoints.manager.ConversionManager;
 import org.black_ixx.playerpoints.manager.DataManager;
 import org.black_ixx.playerpoints.manager.LeaderboardManager;
 import org.black_ixx.playerpoints.manager.LocaleManager;
+import org.black_ixx.playerpoints.manager.OrderManager;
 import org.black_ixx.playerpoints.treasury.PlayerPointsTreasuryLayer;
 import org.black_ixx.playerpoints.util.PointsUtils;
 import org.bukkit.Bukkit;
@@ -92,6 +93,16 @@ public class PlayerPoints extends RosePlugin {
             Bukkit.getMessenger().registerIncomingPluginChannel(this, PointsMessageListener.CHANNEL, new PointsMessageListener(this));
         }
 
+        // The order system needs an external Vault economy. Some economy plugins register their
+        // Vault service slightly after PlayerPoints enables, so give them a moment and retry once.
+        if (SettingKey.ORDERS_ENABLED.get() && Bukkit.getPluginManager().isPluginEnabled("Vault")) {
+            this.getScheduler().runTaskLater(() -> {
+                OrderManager orderManager = this.getManager(OrderManager.class);
+                if (!orderManager.isAvailable())
+                    orderManager.reload();
+            }, 60L);
+        }
+
         this.getScheduler().runTask(() -> {
             // Register placeholders, if applicable
             if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI"))
@@ -133,7 +144,8 @@ public class PlayerPoints extends RosePlugin {
     protected List<Class<? extends Manager>> getManagerLoadPriority() {
         return Arrays.asList(
                 ConversionManager.class,
-                LeaderboardManager.class
+                LeaderboardManager.class,
+                OrderManager.class
         );
     }
 

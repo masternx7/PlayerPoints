@@ -129,3 +129,6 @@ command-importlegacy-only-mysql: '&cPerintah ini hanya tersedia disaat kamu suda
 
 # Version Command
 command-version-description: 'Menampilkan informasi versi PlayerPoints'
+
+# Order Command
+command-order-description: 'Trade points with Vault money using player orders'

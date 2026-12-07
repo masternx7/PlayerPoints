@@ -127,3 +127,6 @@ command-importlegacy-only-mysql: '&cΑυτή η εντολή είναι διαθ
 
 # Version Command
 command-version-description: 'Εμφάνιση των πληροφοριών έκδοσης για PlayerPoints'
+
+# Order Command
+command-order-description: 'Trade points with Vault money using player orders'

@@ -125,3 +125,6 @@ command-importlegacy-only-mysql: '&cLệnh này chỉ khả dụng khi bạn đ�
 
 # Version Command
 command-version-description: 'Hiển thị thông tin phiên bản cho PlayerPoints'
+
+# Order Command
+command-order-description: 'Trade points with Vault money using player orders'

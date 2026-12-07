@@ -24,6 +24,7 @@ permissions:
       playerpoints.set: true
       playerpoints.reset: true
       playerpoints.me: true
+      playerpoints.order: true
       playerpoints.lead: true
       playerpoints.reload: true
       playerpoints.broadcast: true
@@ -59,6 +60,9 @@ permissions:
   playerpoints.me:
     description: Gives access to the me command
     default: op
+  playerpoints.order:
+    description: Gives access to the points order system
+    default: true
   playerpoints.lead:
     description: Gives access to the lead command
     default: op

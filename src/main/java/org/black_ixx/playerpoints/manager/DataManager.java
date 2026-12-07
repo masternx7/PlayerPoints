@@ -41,6 +41,7 @@ import org.black_ixx.playerpoints.config.SettingKey;
 import org.black_ixx.playerpoints.database.migrations._1_Create_Tables;
 import org.black_ixx.playerpoints.database.migrations._2_Add_Table_Username_Cache;
 import org.black_ixx.playerpoints.database.migrations._3_Add_Table_Transaction_Log;
+import org.black_ixx.playerpoints.database.migrations._4_Add_Table_Orders;
 import org.black_ixx.playerpoints.listeners.PointsMessageListener;
 import org.black_ixx.playerpoints.models.PendingTransaction;
 import org.black_ixx.playerpoints.models.SortedPlayer;
@@ -713,7 +714,8 @@ public class DataManager extends AbstractDataManager implements Listener {
         return Arrays.asList(
                 _1_Create_Tables::new,
                 _2_Add_Table_Username_Cache::new,
-                _3_Add_Table_Transaction_Log::new
+                _3_Add_Table_Transaction_Log::new,
+                _4_Add_Table_Orders::new
         );
     }
 

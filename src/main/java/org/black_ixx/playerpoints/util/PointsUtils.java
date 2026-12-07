@@ -60,7 +60,7 @@ public final class PointsUtils {
     }
 
     /**
-     * Formats a number from 1100 to 1.1k
+     * Formats a number from 1100 to 1.1k and 1000 to 1k
      * Adapted from <a href="https://stackoverflow.com/questions/4753251/how-to-go-about-formatting-1200-to-1-2k-in-java"></a>
      *
      * @param points The points value to format
@@ -76,7 +76,11 @@ public final class PointsUtils {
         String suffix = entry.getValue();
 
         long truncated = points / (divideBy / 10);
-        return ((truncated / 10D) + suffix).replaceFirst(Pattern.quote("."), getDecimalSeparator() + "");
+        long whole = truncated / 10;
+        long fraction = truncated % 10;
+
+        String value = fraction == 0 ? Long.toString(whole) : whole + "." + fraction;
+        return (value + suffix).replaceFirst(Pattern.quote("."), getDecimalSeparator() + "");
     }
 
     public static void setCachedValues(RosePlugin rosePlugin) {

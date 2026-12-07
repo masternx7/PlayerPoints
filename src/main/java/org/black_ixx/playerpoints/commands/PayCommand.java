@@ -30,6 +30,11 @@ public class PayCommand extends BasePointsCommand {
     @RoseExecutable
     public void execute(CommandContext context, String targetName, Integer amount) {
         Player player = (Player) context.getSender();
+        if (!SettingKey.PAY_ENABLED.get()) {
+            this.localeManager.sendMessage(player, "command-pay-disabled");
+            return;
+        }
+
         if (PAY_COOLDOWN.getIfPresent(player.getUniqueId()) != null) {
             this.localeManager.sendCommandMessage(player, "command-cooldown");
             return;
