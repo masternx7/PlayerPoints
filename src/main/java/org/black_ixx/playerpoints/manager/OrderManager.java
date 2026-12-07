@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.black_ixx.playerpoints.PlayerPoints;
 import org.black_ixx.playerpoints.PlayerPointsAPI;
 import org.black_ixx.playerpoints.config.SettingKey;
+import org.black_ixx.playerpoints.dialogs.OrderDialogBridge;
 import org.black_ixx.playerpoints.economy.OrderEconomy;
 import org.black_ixx.playerpoints.economy.VaultOrderEconomy;
 import org.black_ixx.playerpoints.listeners.OrderChatListener;
@@ -35,6 +36,7 @@ import org.black_ixx.playerpoints.menus.OrderCancelMenu;
 import org.black_ixx.playerpoints.menus.OrderCreateMenu;
 import org.black_ixx.playerpoints.menus.OrderFulfillMenu;
 import org.black_ixx.playerpoints.menus.OrderMyOrdersMenu;
+import org.black_ixx.playerpoints.models.OrderSort;
 import org.black_ixx.playerpoints.models.OrderStatus;
 import org.black_ixx.playerpoints.models.OrderType;
 import org.black_ixx.playerpoints.models.PointsOrder;
@@ -221,6 +223,10 @@ public class OrderManager extends Manager {
         return Math.max(1, SettingKey.ORDERS_MAX_ACTIVE.get());
     }
 
+    public int getActiveOrderCount(Player player) {
+        return this.countActiveOrders(player.getUniqueId());
+    }
+
     public String formatMoney(double amount) {
         if (this.economy != null)
             return this.economy.format(amount);
@@ -256,6 +262,11 @@ public class OrderManager extends Manager {
         return this.timeUnit("order-time-seconds", remainingSeconds);
     }
 
+    public String formatTimeAgo(long timestamp) {
+        return this.localeManager.getLocaleMessage("order-time-ago",
+                StringPlaceholders.of("time", this.formatDuration(System.currentTimeMillis() - timestamp)));
+    }
+
     private String timeUnit(String key, long value) {
         return this.localeManager.getLocaleMessage(key, StringPlaceholders.of("amount", value)).trim();
     }
@@ -286,6 +297,15 @@ public class OrderManager extends Manager {
         return BigDecimal.valueOf(amount).setScale(digits, RoundingMode.HALF_UP).doubleValue();
     }
 
+    public double calculateMoneyForFill(PointsOrder order, int amount) {
+        if (order.getRemainingPoints() <= 0 || amount <= 0)
+            return 0D;
+        if (amount >= order.getRemainingPoints())
+            return order.getRemainingMoney();
+
+        return this.roundMoney(order.getRemainingMoney() * amount / order.getRemainingPoints());
+    }
+
     // region GUI openers
 
     public void openBrowse(Player player) {
@@ -314,12 +334,21 @@ public class OrderManager extends Manager {
     // region Input
 
     public void startCreateInput(Player player, OrderType type) {
-        this.pendingInputs.put(player.getUniqueId(), new PendingOrderInput(type));
         player.closeInventory();
-        this.localeManager.sendMessage(player, "order-input-points", StringPlaceholders.builder("type", this.getTypeName(type))
-                .add("min", this.formatPoints(this.getMinimumPoints()))
-                .add("max", this.formatPoints(this.getMaximumPoints()))
-                .build());
+
+        if (OrderDialogBridge.isAvailable() && OrderDialogBridge.openCreate(player, type, this))
+            return;
+
+        this.startChatCreateInput(player, type);
+    }
+
+    private void startChatCreateInput(Player player, OrderType type) {
+        this.pendingInputs.put(player.getUniqueId(), new PendingOrderInput(type));
+        if (type.isBuyPoints()) {
+            this.localeManager.sendMessage(player, "order-input-money-buy");
+        } else {
+            this.sendPointsPrompt(player, "order-input-points-sell");
+        }
     }
 
     public boolean hasPendingInput(UUID playerId) {
@@ -344,39 +373,70 @@ public class OrderManager extends Manager {
             return;
         }
 
-        if (!input.awaitingPrice) {
-            Integer points = this.parseWholeNumber(message);
-            if (points == null || points < this.getMinimumPoints() || points > this.getMaximumPoints()) {
-                this.localeManager.sendMessage(player, "order-input-invalid-points", StringPlaceholders.builder("min", this.formatPoints(this.getMinimumPoints()))
-                        .add("max", this.formatPoints(this.getMaximumPoints()))
-                        .build());
-                return;
+        if (!input.firstValueSet) {
+            if (input.type.isBuyPoints()) {
+                Double money = this.parseDecimalNumber(message);
+                if (!this.isValidMoney(money)) {
+                    this.localeManager.sendMessage(player, "order-input-invalid-money");
+                    return;
+                }
+                input.money = this.roundMoney(money);
+            } else {
+                Integer points = this.parseWholeNumber(message);
+                if (!this.isValidPoints(points)) {
+                    this.sendPointsPrompt(player, "order-input-invalid-points");
+                    return;
+                }
+                input.points = points;
             }
 
-            input.points = points;
-            input.awaitingPrice = true;
-            this.localeManager.sendMessage(player, "order-input-price", StringPlaceholders.builder("min", this.formatMoney(this.getMinimumPrice()))
-                    .add("max", this.formatMoney(this.getMaximumPrice()))
-                    .build());
+            input.firstValueSet = true;
+            if (input.type.isBuyPoints()) {
+                this.sendPointsPrompt(player, "order-input-points-buy");
+            } else {
+                this.localeManager.sendMessage(player, "order-input-money-sell");
+            }
             return;
         }
 
-        Double price = this.parseDecimalNumber(message);
-        if (price == null || price < this.getMinimumPrice() || price > this.getMaximumPrice()) {
-            this.localeManager.sendMessage(player, "order-input-invalid-price", StringPlaceholders.builder("min", this.formatMoney(this.getMinimumPrice()))
-                    .add("max", this.formatMoney(this.getMaximumPrice()))
-                    .build());
-            return;
+        if (input.type.isBuyPoints()) {
+            Integer points = this.parseWholeNumber(message);
+            if (!this.isValidPoints(points)) {
+                this.sendPointsPrompt(player, "order-input-invalid-points");
+                return;
+            }
+            input.points = points;
+        } else {
+            Double money = this.parseDecimalNumber(message);
+            if (!this.isValidMoney(money)) {
+                this.localeManager.sendMessage(player, "order-input-invalid-money");
+                return;
+            }
+            input.money = this.roundMoney(money);
         }
 
         this.pendingInputs.remove(player.getUniqueId());
-        CreateOutcome outcome = this.createOrder(player, input.type, input.points, price);
+        CreateOutcome outcome = this.createOrder(player, input.type, input.points, input.money);
         this.sendCreateOutcome(player, outcome);
         if (outcome.result == CreateResult.SUCCESS)
             this.openMyOrders(player);
     }
 
-    private Integer parseWholeNumber(String input) {
+    private void sendPointsPrompt(Player player, String messageKey) {
+        this.localeManager.sendMessage(player, messageKey, StringPlaceholders.builder("min", this.formatPoints(this.getMinimumPoints()))
+                .add("max", this.formatPoints(this.getMaximumPoints()))
+                .build());
+    }
+
+    private boolean isValidPoints(Integer points) {
+        return points != null && points >= this.getMinimumPoints() && points <= this.getMaximumPoints();
+    }
+
+    private boolean isValidMoney(Double money) {
+        return money != null && !Double.isNaN(money) && !Double.isInfinite(money) && money > 0D;
+    }
+
+    public Integer parseWholeNumber(String input) {
         Double value = this.parseDecimalNumber(input);
         if (value == null || value <= 0D || value > Integer.MAX_VALUE)
             return null;
@@ -385,7 +445,7 @@ public class OrderManager extends Manager {
         return value.intValue();
     }
 
-    private Double parseDecimalNumber(String input) {
+    public Double parseDecimalNumber(String input) {
         if (input == null)
             return null;
 
@@ -419,20 +479,24 @@ public class OrderManager extends Manager {
 
     // region Orders
 
-    public CreateOutcome createOrder(Player player, OrderType type, int points, double pricePerPoint) {
+    public CreateOutcome createOrder(Player player, OrderType type, int points, double money) {
         if (!this.isAvailable())
             return new CreateOutcome(this.isEnabled() ? CreateResult.NO_ECONOMY : CreateResult.DISABLED, null);
 
         if (points < this.getMinimumPoints() || points > this.getMaximumPoints())
             return new CreateOutcome(CreateResult.INVALID_POINTS, null);
 
+        if (!this.isValidMoney(money))
+            return new CreateOutcome(CreateResult.INVALID_MONEY, null);
+
+        double totalMoney = this.roundMoney(money);
+        if (Double.isNaN(totalMoney) || Double.isInfinite(totalMoney) || totalMoney <= 0D)
+            return new CreateOutcome(CreateResult.INVALID_MONEY, null);
+
+        double pricePerPoint = totalMoney / points;
         if (Double.isNaN(pricePerPoint) || Double.isInfinite(pricePerPoint)
                 || pricePerPoint < this.getMinimumPrice() || pricePerPoint > this.getMaximumPrice())
-            return new CreateOutcome(CreateResult.INVALID_PRICE, null);
-
-        double total = this.roundMoney(points * pricePerPoint);
-        if (Double.isNaN(total) || Double.isInfinite(total) || total <= 0D)
-            return new CreateOutcome(CreateResult.INVALID_PRICE, null);
+            return new CreateOutcome(CreateResult.INVALID_RATE, null);
 
         if (this.countActiveOrders(player.getUniqueId()) >= this.getMaximumActiveOrders())
             return new CreateOutcome(CreateResult.MAX_ACTIVE, null);
@@ -440,12 +504,12 @@ public class OrderManager extends Manager {
         long now = System.currentTimeMillis();
         long expiresAt = now + Math.max(1, SettingKey.ORDERS_EXPIRE_HOURS.get()) * 3600000L;
         PointsOrder draft = new PointsOrder(0L, player.getUniqueId(), player.getName(), type, points, points,
-                pricePerPoint, type.isBuyPoints() ? total : 0D, now, expiresAt, OrderStatus.ACTIVE, false);
+                totalMoney, pricePerPoint, totalMoney, now, expiresAt, OrderStatus.ACTIVE, false);
 
         if (type.isBuyPoints()) {
-            if (!this.economy.has(player, total))
+            if (!this.economy.has(player, totalMoney))
                 return new CreateOutcome(CreateResult.NOT_ENOUGH_MONEY, null);
-            if (!this.economy.withdraw(player, total))
+            if (!this.economy.withdraw(player, totalMoney))
                 return new CreateOutcome(CreateResult.ECONOMY_ERROR, null);
         } else {
             if (!this.api.take(player.getUniqueId(), points))
@@ -455,7 +519,7 @@ public class OrderManager extends Manager {
         long id = this.insertOrder(draft);
         if (id <= 0L) {
             if (type.isBuyPoints()) {
-                this.economy.deposit(player, total);
+                this.economy.deposit(player, totalMoney);
             } else {
                 this.api.give(player.getUniqueId(), points);
             }
@@ -494,7 +558,7 @@ public class OrderManager extends Manager {
             if (amount <= 0)
                 return new FillOutcome(FillResult.NOT_FOUND, null, 0, 0D);
 
-            double preliminaryMoney = this.roundMoney(amount * order.getPricePerPoint());
+            double preliminaryMoney = this.calculateMoneyForFill(order, amount);
             if (order.getType().isBuyPoints()) {
                 if (this.api.look(player.getUniqueId()) < amount)
                     return new FillOutcome(FillResult.NOT_ENOUGH_POINTS, null, 0, 0D);
@@ -615,6 +679,10 @@ public class OrderManager extends Manager {
     }
 
     public List<PointsOrder> getActiveOrders(OrderType filter) {
+        return this.getActiveOrders(filter, OrderSort.NEWEST);
+    }
+
+    public List<PointsOrder> getActiveOrders(OrderType filter, OrderSort sort) {
         List<PointsOrder> orders = new ArrayList<>();
         for (PointsOrder order : this.activeOrders.values()) {
             if (!order.isAvailable())
@@ -624,7 +692,11 @@ public class OrderManager extends Manager {
             orders.add(order);
         }
 
-        orders.sort((first, second) -> Long.compare(second.getCreatedAt(), first.getCreatedAt()));
+        if (sort == OrderSort.OLDEST) {
+            orders.sort((first, second) -> Long.compare(first.getCreatedAt(), second.getCreatedAt()));
+        } else {
+            orders.sort((first, second) -> Long.compare(second.getCreatedAt(), first.getCreatedAt()));
+        }
         return orders;
     }
 
@@ -698,6 +770,7 @@ public class OrderManager extends Manager {
                     OrderType.fromDatabase(result.getString("order_type")),
                     result.getInt("points"),
                     result.getInt("remaining_points"),
+                    result.getDouble("money"),
                     result.getDouble("price_per_point"),
                     result.getDouble("escrow"),
                     result.getLong("created_at"),
@@ -715,19 +788,20 @@ public class OrderManager extends Manager {
         AtomicBoolean success = new AtomicBoolean(false);
         this.dataManager.getDatabaseConnector().connect(connection -> {
             String query = "INSERT INTO " + this.getOrdersTable() +
-                    " (owner_uuid, owner_name, order_type, points, remaining_points, price_per_point, escrow, created_at, expires_at, status, refunded) " +
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
+                    " (owner_uuid, owner_name, order_type, points, remaining_points, money, price_per_point, escrow, created_at, expires_at, status, refunded) " +
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)";
             try (PreparedStatement statement = connection.prepareStatement(query, Statement.RETURN_GENERATED_KEYS)) {
                 statement.setString(1, order.getOwnerId().toString());
                 statement.setString(2, order.getOwnerName());
                 statement.setString(3, order.getType().name());
                 statement.setInt(4, order.getOriginalPoints());
                 statement.setInt(5, order.getRemainingPoints());
-                statement.setDouble(6, order.getPricePerPoint());
-                statement.setDouble(7, order.getEscrow());
-                statement.setLong(8, order.getCreatedAt());
-                statement.setLong(9, order.getExpiresAt());
-                statement.setString(10, order.getStatus().name());
+                statement.setDouble(6, order.getMoney());
+                statement.setDouble(7, order.getPricePerPoint());
+                statement.setDouble(8, order.getRemainingMoney());
+                statement.setLong(9, order.getCreatedAt());
+                statement.setLong(10, order.getExpiresAt());
+                statement.setString(11, order.getStatus().name());
                 statement.executeUpdate();
                 success.set(true);
 
@@ -806,18 +880,9 @@ public class OrderManager extends Manager {
             if (amount <= 0)
                 return null;
 
-            boolean finalFill = amount == current.getRemainingPoints();
-            double money;
-            if (current.getType().isBuyPoints()) {
-                money = finalFill ? current.getEscrow() : this.roundMoney(amount * current.getPricePerPoint());
-                if (money > current.getEscrow())
-                    money = current.getEscrow();
-            } else {
-                money = this.roundMoney(amount * current.getPricePerPoint());
-            }
-
+            double money = this.calculateMoneyForFill(current, amount);
             int newRemaining = current.getRemainingPoints() - amount;
-            double newEscrow = current.getType().isBuyPoints() ? this.roundMoney(current.getEscrow() - money) : 0D;
+            double newEscrow = this.roundMoney(current.getRemainingMoney() - money);
             if (newRemaining == 0) {
                 newRemaining = 0;
                 newEscrow = 0D;
@@ -1063,8 +1128,9 @@ public class OrderManager extends Manager {
             case SUCCESS:
                 this.localeManager.sendMessage(player, "order-created", StringPlaceholders.builder("id", outcome.order.getId())
                         .add("type", this.getTypeName(outcome.order.getType()))
-                        .add("amount", this.formatPoints(outcome.order.getOriginalPoints()))
-                        .add("price", this.formatMoney(outcome.order.getPricePerPoint()))
+                        .add("money", this.formatMoney(outcome.order.getMoney()))
+                        .add("points", this.formatPoints(outcome.order.getOriginalPoints()))
+                        .add("rate", this.formatMoney(outcome.order.getPricePerPoint()))
                         .build());
                 break;
             case DISABLED:
@@ -1076,8 +1142,12 @@ public class OrderManager extends Manager {
                         .add("max", this.formatPoints(this.getMaximumPoints()))
                         .build());
                 break;
+            case INVALID_MONEY:
+                this.localeManager.sendMessage(player, "order-input-invalid-money");
+                break;
             case INVALID_PRICE:
-                this.localeManager.sendMessage(player, "order-input-invalid-price", StringPlaceholders.builder("min", this.formatMoney(this.getMinimumPrice()))
+            case INVALID_RATE:
+                this.localeManager.sendMessage(player, "order-input-invalid-rate", StringPlaceholders.builder("min", this.formatMoney(this.getMinimumPrice()))
                         .add("max", this.formatMoney(this.getMaximumPrice()))
                         .build());
                 break;
@@ -1176,7 +1246,9 @@ public class OrderManager extends Manager {
         DISABLED,
         NO_ECONOMY,
         INVALID_POINTS,
+        INVALID_MONEY,
         INVALID_PRICE,
+        INVALID_RATE,
         MAX_ACTIVE,
         NOT_ENOUGH_POINTS,
         NOT_ENOUGH_MONEY,
@@ -1260,7 +1332,8 @@ public class OrderManager extends Manager {
     private static class PendingOrderInput {
         private final OrderType type;
         private int points;
-        private boolean awaitingPrice;
+        private double money;
+        private boolean firstValueSet;
 
         private PendingOrderInput(OrderType type) {
             this.type = type;

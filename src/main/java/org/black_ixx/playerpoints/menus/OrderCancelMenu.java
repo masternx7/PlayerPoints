@@ -42,15 +42,19 @@ public class OrderCancelMenu extends BaseOrderMenu {
         this.createInventory(27, this.localeManager.getLocaleMessage("order-gui-cancel-title", StringPlaceholders.of("id", order.getId())));
 
         List<String> lore = new ArrayList<>();
-        lore.add(this.localeManager.getLocaleMessage("order-item-lore-price", StringPlaceholders.of("price", this.orderManager.formatMoney(order.getPricePerPoint()))));
+        if (order.getType().isBuyPoints()) {
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-selling-money", StringPlaceholders.of("money", this.orderManager.formatMoney(order.getMoney()))));
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-price-points", StringPlaceholders.of("points", this.orderManager.formatPoints(order.getOriginalPoints()))));
+        } else {
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-selling-points", StringPlaceholders.of("points", this.orderManager.formatPoints(order.getOriginalPoints()))));
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-price-money", StringPlaceholders.of("money", this.orderManager.formatMoney(order.getMoney()))));
+        }
+        lore.add(this.localeManager.getLocaleMessage("order-item-lore-rate", StringPlaceholders.of("rate", this.orderManager.formatMoney(order.getPricePerPoint()))));
         lore.add(this.localeManager.getLocaleMessage("order-item-lore-remaining", StringPlaceholders.of("amount", this.orderManager.formatPoints(order.getRemainingPoints()))));
-        lore.add(this.localeManager.getLocaleMessage("order-item-lore-value", StringPlaceholders.of("value",
-                this.orderManager.formatMoney(this.orderManager.roundMoney(order.getRemainingPoints() * order.getPricePerPoint())))));
+        lore.add(this.localeManager.getLocaleMessage("order-item-lore-remaining-money", StringPlaceholders.of("money", this.orderManager.formatMoney(order.getRemainingMoney()))));
 
         this.inventory.setItem(13, this.item(Material.BOOK,
-                this.localeManager.getLocaleMessage("order-my-item-name", StringPlaceholders.builder("id", order.getId())
-                        .add("type", this.orderManager.getTypeName(order.getType()))
-                        .build()), lore));
+                this.localeManager.getLocaleMessage("order-item-name", StringPlaceholders.of("id", order.getId())), lore));
 
         this.inventory.setItem(11, this.item(Material.ARROW, this.localeManager.getLocaleMessage("order-gui-back")));
         this.inventory.setItem(15, this.item(Material.REDSTONE,

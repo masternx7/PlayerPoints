@@ -4,11 +4,13 @@ import dev.rosewood.rosegarden.utils.StringPlaceholders;
 import java.util.ArrayList;
 import java.util.List;
 import org.black_ixx.playerpoints.manager.OrderManager;
+import org.black_ixx.playerpoints.models.OrderSort;
 import org.black_ixx.playerpoints.models.OrderType;
 import org.black_ixx.playerpoints.models.PointsOrder;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.ItemStack;
 
 public class OrderBrowseMenu extends BaseOrderMenu {
 
@@ -16,16 +18,18 @@ public class OrderBrowseMenu extends BaseOrderMenu {
 
     private int page;
     private OrderType filter;
+    private OrderSort sort;
     private List<PointsOrder> pageOrders;
 
     public OrderBrowseMenu(OrderManager orderManager, Player player) {
-        this(orderManager, player, 1, null);
+        this(orderManager, player, 1, null, OrderSort.NEWEST);
     }
 
-    public OrderBrowseMenu(OrderManager orderManager, Player player, int page, OrderType filter) {
+    public OrderBrowseMenu(OrderManager orderManager, Player player, int page, OrderType filter, OrderSort sort) {
         super(orderManager, player);
         this.page = page;
         this.filter = filter;
+        this.sort = sort;
     }
 
     @Override
@@ -36,7 +40,7 @@ public class OrderBrowseMenu extends BaseOrderMenu {
             return;
         }
 
-        List<PointsOrder> orders = this.orderManager.getActiveOrders(this.filter);
+        List<PointsOrder> orders = this.orderManager.getActiveOrders(this.filter, this.sort);
         int pages = Math.max(1, (orders.size() + ITEMS_PER_PAGE - 1) / ITEMS_PER_PAGE);
         this.page = Math.max(1, Math.min(this.page, pages));
 
@@ -64,6 +68,10 @@ public class OrderBrowseMenu extends BaseOrderMenu {
         if (this.page > 1)
             this.inventory.setItem(45, this.item(Material.ARROW, this.localeManager.getLocaleMessage("order-gui-prev")));
 
+        this.inventory.setItem(48, this.item(Material.HOPPER,
+                this.localeManager.getLocaleMessage("order-gui-sort"),
+                this.getSortLore()));
+
         this.inventory.setItem(49, this.item(Material.BOOK,
                 this.localeManager.getLocaleMessage("order-gui-info"),
                 this.localeManager.getLocaleMessage("order-gui-info-economy", StringPlaceholders.of("provider", this.orderManager.getEconomyProviderName())),
@@ -86,6 +94,15 @@ public class OrderBrowseMenu extends BaseOrderMenu {
         this.openInventory();
     }
 
+    private List<String> getSortLore() {
+        List<String> lore = new ArrayList<>();
+        lore.add(this.localeManager.getLocaleMessage(this.sort == OrderSort.NEWEST ? "order-gui-sort-newest-selected" : "order-gui-sort-newest"));
+        lore.add(this.localeManager.getLocaleMessage(this.sort == OrderSort.OLDEST ? "order-gui-sort-oldest-selected" : "order-gui-sort-oldest"));
+        lore.add("");
+        lore.add(this.localeManager.getLocaleMessage("order-gui-sort-lore"));
+        return lore;
+    }
+
     private String getFilterName() {
         if (this.filter == null)
             return this.localeManager.getLocaleMessage("order-gui-filter-all");
@@ -94,23 +111,34 @@ public class OrderBrowseMenu extends BaseOrderMenu {
         return this.localeManager.getLocaleMessage("order-gui-filter-sell");
     }
 
-    private org.bukkit.inventory.ItemStack buildOrderItem(PointsOrder order) {
-        boolean buy = order.getType().isBuyPoints();
-        Material material = buy ? Material.EMERALD : Material.GOLD_INGOT;
+    private ItemStack buildOrderItem(PointsOrder order) {
+        boolean sellsMoney = order.getType().isBuyPoints();
+        Material material = sellsMoney ? Material.GOLD_INGOT : Material.DIAMOND;
 
-        String name = this.localeManager.getLocaleMessage(buy ? "order-item-buy-name" : "order-item-sell-name",
-                StringPlaceholders.of("amount", this.orderManager.formatPoints(order.getRemainingPoints())));
+        String name = this.localeManager.getLocaleMessage("order-item-name", StringPlaceholders.of("id", order.getId()));
 
         List<String> lore = new ArrayList<>();
         lore.add(this.localeManager.getLocaleMessage("order-item-lore-owner", StringPlaceholders.of("player", order.getOwnerName())));
-        lore.add(this.localeManager.getLocaleMessage("order-item-lore-price", StringPlaceholders.of("price", this.orderManager.formatMoney(order.getPricePerPoint()))));
-        lore.add(this.localeManager.getLocaleMessage("order-item-lore-remaining", StringPlaceholders.of("amount", this.orderManager.formatPoints(order.getRemainingPoints()))));
-        lore.add(this.localeManager.getLocaleMessage("order-item-lore-value", StringPlaceholders.of("value",
-                this.orderManager.formatMoney(this.orderManager.roundMoney(order.getRemainingPoints() * order.getPricePerPoint())))));
-        lore.add(this.localeManager.getLocaleMessage("order-item-lore-expires", StringPlaceholders.of("time", this.orderManager.formatDuration(order.getExpiresAt() - System.currentTimeMillis()))));
+
+        if (sellsMoney) {
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-selling-money", StringPlaceholders.of("money", this.orderManager.formatMoney(order.getMoney()))));
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-price-points", StringPlaceholders.of("points", this.orderManager.formatPoints(order.getOriginalPoints()))));
+        } else {
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-selling-points", StringPlaceholders.of("points", this.orderManager.formatPoints(order.getOriginalPoints()))));
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-price-money", StringPlaceholders.of("money", this.orderManager.formatMoney(order.getMoney()))));
+        }
+
+        lore.add(this.localeManager.getLocaleMessage("order-item-lore-rate", StringPlaceholders.of("rate", this.orderManager.formatMoney(order.getPricePerPoint()))));
+        lore.add(this.localeManager.getLocaleMessage("order-item-lore-listed", StringPlaceholders.of("time", this.orderManager.formatTimeAgo(order.getCreatedAt()))));
+
+        if (order.getRemainingPoints() != order.getOriginalPoints()) {
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-remaining", StringPlaceholders.of("amount", this.orderManager.formatPoints(order.getRemainingPoints()))));
+            lore.add(this.localeManager.getLocaleMessage("order-item-lore-remaining-money", StringPlaceholders.of("money", this.orderManager.formatMoney(order.getRemainingMoney()))));
+        }
+
         lore.add("");
         lore.add(this.localeManager.getLocaleMessage(order.getOwnerId().equals(this.player.getUniqueId())
-                ? "order-item-lore-cancel" : "order-item-lore-fill"));
+                ? "order-item-lore-cancel" : "order-item-lore-details"));
 
         return this.item(material, name, lore);
     }
@@ -134,6 +162,13 @@ public class OrderBrowseMenu extends BaseOrderMenu {
 
         if (slot == 45) {
             this.page--;
+            this.open();
+            return;
+        }
+
+        if (slot == 48) {
+            this.sort = this.sort == OrderSort.NEWEST ? OrderSort.OLDEST : OrderSort.NEWEST;
+            this.page = 1;
             this.open();
             return;
         }

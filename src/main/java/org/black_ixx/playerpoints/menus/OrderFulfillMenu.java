@@ -52,18 +52,27 @@ public class OrderFulfillMenu extends BaseOrderMenu {
 
         this.createInventory(27, this.localeManager.getLocaleMessage("order-gui-fulfill-title", StringPlaceholders.of("id", order.getId())));
 
-        boolean buy = order.getType().isBuyPoints();
+        boolean sellsMoney = order.getType().isBuyPoints();
         List<String> infoLore = new ArrayList<>();
         infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-owner", StringPlaceholders.of("player", order.getOwnerName())));
-        infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-price", StringPlaceholders.of("price", this.orderManager.formatMoney(order.getPricePerPoint()))));
+
+        if (sellsMoney) {
+            infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-selling-money", StringPlaceholders.of("money", this.orderManager.formatMoney(order.getMoney()))));
+            infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-price-points", StringPlaceholders.of("points", this.orderManager.formatPoints(order.getOriginalPoints()))));
+        } else {
+            infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-selling-points", StringPlaceholders.of("points", this.orderManager.formatPoints(order.getOriginalPoints()))));
+            infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-price-money", StringPlaceholders.of("money", this.orderManager.formatMoney(order.getMoney()))));
+        }
+
+        infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-rate", StringPlaceholders.of("rate", this.orderManager.formatMoney(order.getPricePerPoint()))));
+        infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-listed", StringPlaceholders.of("time", this.orderManager.formatTimeAgo(order.getCreatedAt()))));
         infoLore.add(this.localeManager.getLocaleMessage("order-item-lore-remaining", StringPlaceholders.of("amount", this.orderManager.formatPoints(order.getRemainingPoints()))));
         infoLore.add(this.localeManager.getLocaleMessage("order-gui-your-balance", StringPlaceholders.builder("points", this.orderManager.formatPoints(this.orderManager.getPoints(this.player)))
                 .add("money", this.orderManager.formatMoney(this.orderManager.getMoney(this.player)))
                 .build()));
 
-        this.inventory.setItem(4, this.item(buy ? Material.EMERALD : Material.GOLD_INGOT,
-                this.localeManager.getLocaleMessage(buy ? "order-item-buy-name" : "order-item-sell-name",
-                        StringPlaceholders.of("amount", this.orderManager.formatPoints(order.getRemainingPoints()))), infoLore));
+        this.inventory.setItem(4, this.item(sellsMoney ? Material.GOLD_INGOT : Material.DIAMOND,
+                this.localeManager.getLocaleMessage("order-item-name", StringPlaceholders.of("id", order.getId())), infoLore));
 
         this.amountOptions.clear();
         Set<Integer> options = new LinkedHashSet<>();
@@ -88,7 +97,7 @@ public class OrderFulfillMenu extends BaseOrderMenu {
                     ? this.localeManager.getLocaleMessage("order-gui-amount-max", StringPlaceholders.of("amount", amountText))
                     : this.localeManager.getLocaleMessage("order-gui-amount", StringPlaceholders.of("amount", amountText));
 
-            double money = this.calculateMoney(order, amount);
+            double money = this.orderManager.calculateMoneyForFill(order, amount);
             List<String> lore = new ArrayList<>();
             lore.add(this.localeManager.getLocaleMessage("order-gui-transaction", StringPlaceholders.builder("points", amountText)
                     .add("money", this.orderManager.formatMoney(money))
@@ -98,23 +107,17 @@ public class OrderFulfillMenu extends BaseOrderMenu {
             slot++;
         }
 
-        double selectedMoney = this.calculateMoney(order, this.selectedAmount);
+        double selectedMoney = this.orderManager.calculateMoneyForFill(order, this.selectedAmount);
         this.inventory.setItem(16, this.item(Material.EMERALD,
                 this.localeManager.getLocaleMessage("order-gui-confirm"),
                 this.localeManager.getLocaleMessage("order-gui-confirm-lore"),
-                this.localeManager.getLocaleMessage(buy ? "order-gui-you-give" : "order-gui-you-pay",
+                this.localeManager.getLocaleMessage(sellsMoney ? "order-gui-you-give" : "order-gui-you-pay",
                         StringPlaceholders.builder("points", this.orderManager.formatPoints(this.selectedAmount))
                                 .add("money", this.orderManager.formatMoney(selectedMoney))
                                 .build())));
 
         this.inventory.setItem(22, this.item(Material.ARROW, this.localeManager.getLocaleMessage("order-gui-back")));
         this.openInventory();
-    }
-
-    private double calculateMoney(PointsOrder order, int amount) {
-        if (order.getType().isBuyPoints() && amount >= order.getRemainingPoints())
-            return order.getEscrow();
-        return this.orderManager.roundMoney(amount * order.getPricePerPoint());
     }
 
     @Override

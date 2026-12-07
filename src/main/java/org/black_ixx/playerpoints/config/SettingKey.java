@@ -31,8 +31,8 @@ public class SettingKey implements SettingHolder {
     public static final RoseSetting<String> ORDERS_VAULT_PROVIDER = create("orders-vault-provider", STRING, "", "The Vault economy plugin to use for orders", "Leave blank to automatically use the highest priority Vault economy", "PlayerPoints itself cannot be used as the order economy");
     public static final RoseSetting<Integer> ORDERS_MIN_POINTS = create("orders-min-points", INTEGER, 1, "The minimum number of points that can be traded in a single order");
     public static final RoseSetting<Integer> ORDERS_MAX_POINTS = create("orders-max-points", INTEGER, 1000000, "The maximum number of points that can be traded in a single order");
-    public static final RoseSetting<Double> ORDERS_MIN_PRICE = create("orders-min-price", DOUBLE, 0.01, "The minimum Vault price per point");
-    public static final RoseSetting<Double> ORDERS_MAX_PRICE = create("orders-max-price", DOUBLE, 1000000.0, "The maximum Vault price per point");
+    public static final RoseSetting<Double> ORDERS_MIN_PRICE = create("orders-min-price", DOUBLE, 0.01, "The minimum Vault rate per point", "The rate is calculated automatically from the order's money and points");
+    public static final RoseSetting<Double> ORDERS_MAX_PRICE = create("orders-max-price", DOUBLE, 1000000.0, "The maximum Vault rate per point", "The rate is calculated automatically from the order's money and points");
     public static final RoseSetting<Integer> ORDERS_MAX_ACTIVE = create("orders-max-active", INTEGER, 5, "The maximum number of active orders a player can have at once");
     public static final RoseSetting<Integer> ORDERS_EXPIRE_HOURS = create("orders-expire-hours", INTEGER, 168, "The number of hours before an active order expires", "Expired orders refund their remaining escrow to the owner");
     public static final RoseSetting<Integer> ORDERS_CHECK_INTERVAL = create("orders-check-interval-seconds", INTEGER, 30, "How often (in seconds) to check for expired orders and pending refunds");
