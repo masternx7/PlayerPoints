@@ -31,6 +31,7 @@ repositories {
 }
 
 dependencies {
+    compileOnly files('../dialog-engine/build/libs/dialog-engine-0.8.3.jar')
     api 'dev.rosewood:rosegarden:1.5.7'
 
     compileOnly 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'

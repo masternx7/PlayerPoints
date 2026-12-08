@@ -3,6 +3,9 @@ package org.black_ixx.playerpoints.menus;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import org.black_ixx.playerpoints.PlayerPoints;
+import org.black_ixx.playerpoints.dialogs.PointsOrderStudio;
 import org.black_ixx.playerpoints.manager.LocaleManager;
 import org.black_ixx.playerpoints.manager.OrderManager;
 import org.bukkit.Bukkit;
@@ -29,7 +32,15 @@ public abstract class BaseOrderMenu implements InventoryHolder {
 
     public abstract void open();
 
-    public abstract void handleClick(InventoryClickEvent event);
+    public final void handleClick(InventoryClickEvent event) {
+        this.handleSlot(event.getSlot());
+    }
+
+    public abstract void handleSlot(int slot);
+
+    public OrderManager getOrderManager() {
+        return this.orderManager;
+    }
 
     public Player getPlayer() {
         return this.player;
@@ -44,7 +55,13 @@ public abstract class BaseOrderMenu implements InventoryHolder {
         this.inventory = Bukkit.createInventory(this, size, title);
     }
 
-    protected void openInventory() {
+    protected void present(String page, int cards, Map<String, String> values, int focus, int... controls) {
+        PointsOrderStudio studio = PlayerPoints.getInstance().getOrderStudio();
+        if (studio != null) {
+            if (studio.openMenu(this, page, cards, values, focus, controls))
+                return;
+            studio.close(this.player);
+        }
         this.player.openInventory(this.inventory);
     }
 

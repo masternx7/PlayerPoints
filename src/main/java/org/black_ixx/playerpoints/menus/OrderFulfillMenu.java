@@ -11,7 +11,6 @@ import org.black_ixx.playerpoints.manager.OrderManager;
 import org.black_ixx.playerpoints.models.PointsOrder;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
 
 public class OrderFulfillMenu extends BaseOrderMenu {
 
@@ -35,7 +34,8 @@ public class OrderFulfillMenu extends BaseOrderMenu {
         }
 
         PointsOrder order = this.orderManager.getOrder(this.orderId);
-        if (order == null) {
+        if (order == null || order.getStatus() != org.black_ixx.playerpoints.models.OrderStatus.ACTIVE
+                || !order.hasRemaining() || order.getExpiresAt() <= System.currentTimeMillis()) {
             this.localeManager.sendMessage(this.player, "order-fill-gone");
             this.orderManager.openBrowse(this.player);
             return;
@@ -82,6 +82,7 @@ public class OrderFulfillMenu extends BaseOrderMenu {
         options.add(1000);
         options.add(order.getRemainingPoints());
 
+        Map<String, String> values = new LinkedHashMap<>();
         int slot = 10;
         for (Integer amount : options) {
             if (amount == null || amount <= 0 || amount > order.getRemainingPoints())
@@ -93,6 +94,7 @@ public class OrderFulfillMenu extends BaseOrderMenu {
             boolean selected = amount == this.selectedAmount;
             boolean max = amount == order.getRemainingPoints();
             String amountText = this.orderManager.formatPoints(amount);
+            values.put("ppo_amount_" + slot, max ? "Max" : amountText);
             String name = max
                     ? this.localeManager.getLocaleMessage("order-gui-amount-max", StringPlaceholders.of("amount", amountText))
                     : this.localeManager.getLocaleMessage("order-gui-amount", StringPlaceholders.of("amount", amountText));
@@ -117,12 +119,15 @@ public class OrderFulfillMenu extends BaseOrderMenu {
                                 .build())));
 
         this.inventory.setItem(22, this.item(Material.ARROW, this.localeManager.getLocaleMessage("order-gui-back")));
-        this.openInventory();
+        values.put("ppo_trade", sellsMoney ? "Sell Points" : "Buy Points");
+        values.put("ppo_trade_points", this.orderManager.formatPoints(this.selectedAmount));
+        values.put("ppo_trade_money", this.orderManager.formatMoney(selectedMoney));
+        values.put("ppo_trade_side", sellsMoney ? "SELL" : "BUY");
+        this.present("page_4", 0, values, 4, 10, 11, 12, 13, 14, 16, 22);
     }
 
     @Override
-    public void handleClick(InventoryClickEvent event) {
-        int slot = event.getSlot();
+    public void handleSlot(int slot) {
 
         if (this.amountOptions.containsKey(slot)) {
             this.selectedAmount = this.amountOptions.get(slot);

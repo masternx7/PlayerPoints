@@ -5,7 +5,6 @@ import org.black_ixx.playerpoints.manager.OrderManager;
 import org.black_ixx.playerpoints.models.OrderType;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
 
 public class OrderCreateMenu extends BaseOrderMenu {
 
@@ -40,12 +39,11 @@ public class OrderCreateMenu extends BaseOrderMenu {
                 this.localeManager.getLocaleMessage("order-create-sell-lore")));
 
         this.inventory.setItem(22, this.item(Material.ARROW, this.localeManager.getLocaleMessage("order-gui-back")));
-        this.openInventory();
+        this.present("page_3", 0, java.util.Collections.emptyMap(), 4, 11, 15, 22);
     }
 
     @Override
-    public void handleClick(InventoryClickEvent event) {
-        int slot = event.getSlot();
+    public void handleSlot(int slot) {
         if (slot == 11) {
             this.orderManager.startCreateInput(this.player, OrderType.BUY_POINTS);
         } else if (slot == 15) {

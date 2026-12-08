@@ -334,9 +334,13 @@ public class OrderManager extends Manager {
     // region Input
 
     public void startCreateInput(Player player, OrderType type) {
+        org.black_ixx.playerpoints.dialogs.PointsOrderStudio studio = PlayerPoints.getInstance().getOrderStudio();
+        if (studio != null)
+            studio.close(player);
         player.closeInventory();
+        this.clearPendingInput(player.getUniqueId());
 
-        if (OrderDialogBridge.isAvailable() && OrderDialogBridge.openCreate(player, type, this))
+        if (OrderDialogBridge.openCreate(player, type, this))
             return;
 
         this.startChatCreateInput(player, type);
@@ -659,8 +663,11 @@ public class OrderManager extends Manager {
                 return new CancelOutcome(CancelResult.NOT_FOUND, null, false);
 
             this.activeOrders.remove(orderId);
-            this.orderLocks.remove(orderId);
             boolean refunded = this.refundOrder(closed);
+            if (refunded) {
+                this.deleteRefundedCancellations(orderId);
+                this.orderLocks.remove(orderId, lock);
+            }
             return new CancelOutcome(refunded ? CancelResult.SUCCESS : CancelResult.REFUND_PENDING, closed, refunded);
         }
     }
@@ -704,7 +711,8 @@ public class OrderManager extends Manager {
         List<PointsOrder> orders = new ArrayList<>();
         AtomicBoolean success = new AtomicBoolean(false);
         this.dataManager.getDatabaseConnector().connect(connection -> {
-            String query = "SELECT * FROM " + this.getOrdersTable() + " WHERE owner_uuid = ? ORDER BY created_at DESC LIMIT 100";
+            String query = "SELECT * FROM " + this.getOrdersTable()
+                    + " WHERE owner_uuid = ? AND status <> 'CANCELLED' ORDER BY created_at DESC LIMIT 100";
             try (PreparedStatement statement = connection.prepareStatement(query)) {
                 statement.setString(1, ownerId.toString());
                 ResultSet result = statement.executeQuery();
@@ -995,8 +1003,9 @@ public class OrderManager extends Manager {
                 }
 
                 this.activeOrders.remove(order.getId());
-                this.orderLocks.remove(order.getId());
                 boolean refunded = this.refundOrder(closed);
+                if (refunded)
+                    this.orderLocks.remove(order.getId(), lock);
                 Player owner = Bukkit.getPlayer(closed.getOwnerId());
                 if (owner != null) {
                     this.sendMessageAtPlayer(owner, refunded ? "order-expired-owner" : "order-expired-refund-pending",
@@ -1008,25 +1017,58 @@ public class OrderManager extends Manager {
 
     private void processPendingRefunds() {
         List<PointsOrder> pending = this.getPendingRefunds();
-        for (PointsOrder order : pending) {
-            if (this.locallyRefundedOrders.contains(order.getId()))
-                continue;
-
-            if (this.refundOrder(order)) {
-                Player owner = Bukkit.getPlayer(order.getOwnerId());
-                if (owner != null) {
-                    if (order.getType().isBuyPoints() && order.getEscrow() > 0D) {
-                        this.sendMessageAtPlayer(owner, "order-refund-complete", StringPlaceholders.builder("id", order.getId())
-                                .add("amount", this.formatMoney(order.getEscrow()))
-                                .build());
-                    } else if (!order.getType().isBuyPoints() && order.getRemainingPoints() > 0) {
-                        this.sendMessageAtPlayer(owner, "order-refund-complete", StringPlaceholders.builder("id", order.getId())
-                                .add("amount", this.formatPoints(order.getRemainingPoints()))
-                                .build());
+        for (PointsOrder pendingOrder : pending) {
+            long orderId = pendingOrder.getId();
+            Object lock = this.orderLocks.computeIfAbsent(orderId, key -> new Object());
+            PointsOrder order;
+            synchronized (lock) {
+                order = this.getOrderFromDatabase(orderId);
+                if (order == null || order.isRefunded()) {
+                    this.orderLocks.remove(orderId, lock);
+                    continue;
+                }
+                if (this.locallyRefundedOrders.contains(orderId)) {
+                    if (this.markRefunded(orderId)) {
+                        this.locallyRefundedOrders.remove(orderId);
+                        this.orderLocks.remove(orderId, lock);
                     }
+                    continue;
+                }
+                if (!this.refundOrder(order))
+                    continue;
+                this.orderLocks.remove(orderId, lock);
+            }
+
+            Player owner = Bukkit.getPlayer(order.getOwnerId());
+            if (owner != null) {
+                if (order.getType().isBuyPoints() && order.getEscrow() > 0D) {
+                    this.sendMessageAtPlayer(owner, "order-refund-complete", StringPlaceholders.builder("id", order.getId())
+                            .add("amount", this.formatMoney(order.getEscrow()))
+                            .build());
+                } else if (!order.getType().isBuyPoints() && order.getRemainingPoints() > 0) {
+                    this.sendMessageAtPlayer(owner, "order-refund-complete", StringPlaceholders.builder("id", order.getId())
+                            .add("amount", this.formatPoints(order.getRemainingPoints()))
+                            .build());
                 }
             }
         }
+        this.deleteRefundedCancellations(null);
+    }
+
+    private void deleteRefundedCancellations(Long orderId) {
+        this.dataManager.getDatabaseConnector().connect(connection -> {
+            String query = "DELETE FROM " + this.getOrdersTable() + " WHERE status = 'CANCELLED' AND refunded = 1";
+            if (orderId == null) {
+                try (Statement statement = connection.createStatement()) {
+                    statement.executeUpdate(query);
+                }
+            } else {
+                try (PreparedStatement statement = connection.prepareStatement(query + " AND id = ?")) {
+                    statement.setLong(1, orderId);
+                    statement.executeUpdate();
+                }
+            }
+        });
     }
 
     private List<PointsOrder> getExpiredOrders() {

@@ -9,7 +9,6 @@ import org.black_ixx.playerpoints.models.OrderType;
 import org.black_ixx.playerpoints.models.PointsOrder;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
 public class OrderBrowseMenu extends BaseOrderMenu {
@@ -91,7 +90,9 @@ public class OrderBrowseMenu extends BaseOrderMenu {
         if (this.page < pages)
             this.inventory.setItem(53, this.item(Material.ARROW, this.localeManager.getLocaleMessage("order-gui-next")));
 
-        this.openInventory();
+        this.present("main", this.pageOrders.size(),
+                java.util.Collections.singletonMap("ppo_page", this.page + " / " + pages),
+                49, 45, 48, 50, 51, 52, 53);
     }
 
     private List<String> getSortLore() {
@@ -144,8 +145,7 @@ public class OrderBrowseMenu extends BaseOrderMenu {
     }
 
     @Override
-    public void handleClick(InventoryClickEvent event) {
-        int slot = event.getSlot();
+    public void handleSlot(int slot) {
 
         if (slot >= 0 && slot < ITEMS_PER_PAGE) {
             if (slot >= this.pageOrders.size())

@@ -8,7 +8,6 @@ import org.black_ixx.playerpoints.models.OrderStatus;
 import org.black_ixx.playerpoints.models.PointsOrder;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
 public class OrderMyOrdersMenu extends BaseOrderMenu {
@@ -65,7 +64,12 @@ public class OrderMyOrdersMenu extends BaseOrderMenu {
 
         this.inventory.setItem(49, this.item(Material.EMERALD, this.localeManager.getLocaleMessage("order-gui-create")));
         this.inventory.setItem(53, this.item(Material.CLOCK, this.localeManager.getLocaleMessage("order-gui-refresh")));
-        this.openInventory();
+        if (this.page < pages)
+            this.inventory.setItem(52, this.item(Material.ARROW, this.localeManager.getLocaleMessage("order-gui-next")));
+        this.inventory.setItem(46, this.item(Material.ARROW, this.localeManager.getLocaleMessage("order-gui-back")));
+        this.present("page_2", this.pageOrders.size(),
+                java.util.Collections.singletonMap("ppo_page", this.page + " / " + pages),
+                -1, 45, 46, 49, 52, 53);
     }
 
     private ItemStack buildOrderItem(PointsOrder order) {
@@ -113,8 +117,7 @@ public class OrderMyOrdersMenu extends BaseOrderMenu {
     }
 
     @Override
-    public void handleClick(InventoryClickEvent event) {
-        int slot = event.getSlot();
+    public void handleSlot(int slot) {
 
         if (slot >= 0 && slot < ITEMS_PER_PAGE) {
             if (slot >= this.pageOrders.size())
@@ -137,9 +140,15 @@ public class OrderMyOrdersMenu extends BaseOrderMenu {
             return;
         }
 
-        if (slot == 53) {
-            this.open();
+        if (slot == 46) {
+            this.orderManager.openBrowse(this.player);
+            return;
         }
+
+        if (slot == 52)
+            this.page++;
+        if (slot == 52 || slot == 53)
+            this.open();
     }
 
 }

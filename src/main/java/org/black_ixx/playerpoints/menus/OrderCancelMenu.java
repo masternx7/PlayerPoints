@@ -7,7 +7,6 @@ import org.black_ixx.playerpoints.manager.OrderManager;
 import org.black_ixx.playerpoints.models.PointsOrder;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
 
 public class OrderCancelMenu extends BaseOrderMenu {
 
@@ -60,12 +59,11 @@ public class OrderCancelMenu extends BaseOrderMenu {
         this.inventory.setItem(15, this.item(Material.REDSTONE,
                 this.localeManager.getLocaleMessage("order-gui-cancel-confirm"),
                 this.localeManager.getLocaleMessage("order-gui-cancel-confirm-lore")));
-        this.openInventory();
+        this.present("page_5", 0, java.util.Collections.emptyMap(), 13, 11, 15);
     }
 
     @Override
-    public void handleClick(InventoryClickEvent event) {
-        int slot = event.getSlot();
+    public void handleSlot(int slot) {
         if (slot == 11) {
             this.orderManager.openMyOrders(this.player);
             return;

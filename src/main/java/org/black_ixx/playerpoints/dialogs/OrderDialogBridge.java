@@ -32,7 +32,8 @@ public final class OrderDialogBridge {
         } catch (ReflectiveOperationException | LinkageError e) {
             if (!warned) {
                 warned = true;
-                PlayerPoints.getInstance().getLogger().warning("Could not open the order creation dialog: " + e.getMessage());
+                PlayerPoints.getInstance().getLogger().log(java.util.logging.Level.WARNING,
+                        "Could not open the order creation dialog; using chat input.", e);
             }
             return false;
         }

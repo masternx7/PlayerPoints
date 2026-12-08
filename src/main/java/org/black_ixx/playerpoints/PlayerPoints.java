@@ -19,6 +19,7 @@ import org.black_ixx.playerpoints.manager.DataManager;
 import org.black_ixx.playerpoints.manager.LeaderboardManager;
 import org.black_ixx.playerpoints.manager.LocaleManager;
 import org.black_ixx.playerpoints.manager.OrderManager;
+import org.black_ixx.playerpoints.dialogs.PointsOrderStudio;
 import org.black_ixx.playerpoints.treasury.PlayerPointsTreasuryLayer;
 import org.black_ixx.playerpoints.util.PointsUtils;
 import org.bukkit.Bukkit;
@@ -118,6 +119,22 @@ public class PlayerPoints extends RosePlugin {
                 }
             }
         });
+    }
+
+    private PointsOrderStudio orderStudio;
+    private boolean orderStudioFailed;
+
+    public synchronized PointsOrderStudio getOrderStudio() {
+        if (this.orderStudio == null && !this.orderStudioFailed
+                && this.getServer().getPluginManager().isPluginEnabled("DialogEngine")) {
+            try {
+                this.orderStudio = new PointsOrderStudio(this);
+            } catch (RuntimeException | LinkageError exception) {
+                this.orderStudioFailed = true;
+                this.getLogger().log(java.util.logging.Level.WARNING, "Could not register Points Order dialogs", exception);
+            }
+        }
+        return this.orderStudio;
     }
 
     @Override

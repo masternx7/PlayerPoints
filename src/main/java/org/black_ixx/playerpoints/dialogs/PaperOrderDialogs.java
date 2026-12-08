@@ -120,6 +120,19 @@ public final class PaperOrderDialogs {
         String selling = type.isBuyPoints() ? manager.formatMoney(money) : manager.formatPoints(points);
         String price = type.isBuyPoints() ? manager.formatPoints(points) : manager.formatMoney(money);
 
+        PointsOrderStudio studio = PlayerPoints.getInstance().getOrderStudio();
+        if (studio != null) {
+            java.util.Map<String, String> values = new java.util.HashMap<>();
+            values.put("ppo_offer", selling + (type.isBuyPoints() ? "" : " Points"));
+            values.put("ppo_request", price + (type.isBuyPoints() ? " Points" : ""));
+            values.put("ppo_rate", manager.formatMoney(money / points));
+            values.put("ppo_expiry_hours", String.valueOf(Math.max(1, org.black_ixx.playerpoints.config.SettingKey.ORDERS_EXPIRE_HOURS.get())));
+            if (studio.openConfirm(player, manager, values,
+                    () -> submit(player, type, manager, money, points, moneyText, pointsText),
+                    () -> openCreate(player, type, manager, moneyText, pointsText)))
+                return;
+        }
+
         List<DialogBody> body = new ArrayList<>();
         body.add(body(manager.getLocaleManager().getLocaleMessage("order-dialog-sell-summary",
                 StringPlaceholders.builder("selling", selling).add("price", price).build())));
@@ -132,16 +145,7 @@ public final class PaperOrderDialogs {
             if (!(audience instanceof Player))
                 return;
             Player audiencePlayer = (Player) audience;
-            schedule(audiencePlayer, () -> {
-                OrderManager.CreateOutcome outcome = manager.createOrder(audiencePlayer, type, points, money);
-                manager.sendCreateOutcome(audiencePlayer, outcome);
-                if (outcome.result == OrderManager.CreateResult.SUCCESS) {
-                    audiencePlayer.closeDialog();
-                    manager.openMyOrders(audiencePlayer);
-                } else {
-                    openCreate(audiencePlayer, type, manager, moneyText, pointsText);
-                }
-            });
+            schedule(audiencePlayer, () -> submit(audiencePlayer, type, manager, money, points, moneyText, pointsText));
         });
 
         ActionButton back = button(manager.getLocaleManager().getLocaleMessage("order-dialog-cancel"), (view, audience) -> {
@@ -159,6 +163,20 @@ public final class PaperOrderDialogs {
                 .type(DialogType.confirmation(confirm, back)));
 
         player.showDialog(dialog);
+    }
+
+    private static void submit(Player player, OrderType type, OrderManager manager, double money, int points,
+                               String moneyText, String pointsText) {
+        if (!player.hasPermission("playerpoints.order"))
+            return;
+        OrderManager.CreateOutcome outcome = manager.createOrder(player, type, points, money);
+        manager.sendCreateOutcome(player, outcome);
+        if (outcome.result == OrderManager.CreateResult.SUCCESS) {
+            player.closeDialog();
+            manager.openMyOrders(player);
+        } else {
+            openCreate(player, type, manager, moneyText, pointsText);
+        }
     }
 
     private static DialogInput input(String key, String label, String initial) {
